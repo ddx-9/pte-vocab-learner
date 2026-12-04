@@ -160,7 +160,8 @@
   <script src="words.js"></script>
   <script>
     const LEVEL_SIZE = 25;
-    const STORAGE_KEY = 'pte-vocab-levels-v3';
+    // Stable key — do not change casually so progress persists across updates
+    const STORAGE_KEY = 'pte-vocab-progress';
 
     let levels = [];
     let currentLevelIndex = 0;

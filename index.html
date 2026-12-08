@@ -33,6 +33,11 @@
     header { text-align: center; margin-bottom: 20px; }
     h1 { font-size: 1.5rem; margin-bottom: 4px; }
     .subtitle { color: var(--muted); font-size: 0.875rem; }
+    .continue-btn {
+      display: block; width: 100%; margin: 16px 0 20px; padding: 13px 16px;
+      border: none; border-radius: 12px; background: var(--primary); color: white;
+      font-size: 1rem; font-weight: 600; cursor: pointer;
+    }
     .level-list { display: flex; flex-direction: column; gap: 12px; }
     .level-card {
       background: var(--card);
@@ -125,7 +130,8 @@
   <div id="home" class="screen active">
     <header>
       <h1>PTE Vocab Learner</h1>
-      <p class="subtitle">闯关模式 · 看词选义</p>
+      <p class="subtitle">50 关 · 每关 25 词 · 看词选义</p>
+      <button class="continue-btn" id="continue-btn" onclick="continueLearning()">继续闯关</button>
     </header>
     <div id="level-list" class="level-list"></div>
   </div>
@@ -158,10 +164,12 @@
   </div>
 
   <script src="words.js"></script>
+  <script src="words-24-50.js"></script>
   <script>
     const LEVEL_SIZE = 25;
     // Stable key — do not change casually so progress persists across updates
     const STORAGE_KEY = 'pte-vocab-progress';
+    const LEGACY_STORAGE_KEY = 'pte-vocab-levels-v3';
 
     let levels = [];
     let currentLevelIndex = 0;
@@ -178,7 +186,15 @@
 
       try {
         const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) levelProgress = JSON.parse(saved);
+        const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+        if (saved) {
+          levelProgress = JSON.parse(saved);
+        } else if (legacy) {
+          // Restore progress created by earlier versions without overwriting any
+          // progress already saved under the stable key.
+          levelProgress = JSON.parse(legacy);
+          saveProgress();
+        }
       } catch(e) {}
 
       renderLevelList();
@@ -186,6 +202,19 @@
 
     function saveProgress() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(levelProgress));
+    }
+
+    function getContinueLevelIndex() {
+      let latestUnlocked = 0;
+      levels.forEach((_, i) => {
+        const unlocked = i === 0 || (levelProgress[i-1] && levelProgress[i-1].stars >= 1);
+        if (unlocked) latestUnlocked = i;
+      });
+      return latestUnlocked;
+    }
+
+    function continueLearning() {
+      startLevel(getContinueLevelIndex());
     }
 
     function renderLevelList() {
@@ -212,6 +241,13 @@
         `;
         list.appendChild(card);
       });
+
+      const continueIndex = getContinueLevelIndex();
+      const hasProgress = Object.keys(levelProgress).length > 0;
+      const allComplete = levels.every((_, i) => levelProgress[i] && levelProgress[i].stars >= 1);
+      document.getElementById('continue-btn').textContent =
+        allComplete ? `复习第 ${continueIndex + 1} 关` :
+        hasProgress ? `继续第 ${continueIndex + 1} 关` : '从第 1 关开始';
     }
 
     function startLevel(levelIdx) {

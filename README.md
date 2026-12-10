@@ -34,9 +34,9 @@
 
 ## 词库说明
 
-当前内置 **1,250 个 PTE / 学术核心单词**（含中文释义），每关 25 词，共 **50 关**。
+当前内置 **5,000 个 PTE / 学术核心单词**（含中文释义），每关 25 词，共 **200 关**。
 
-原 `words.js` 中的 562 个单词及顺序保持不变；第 24–50 关的 688 个新增单词位于 `words-extra-01.js` 至 `words-extra-07.js`，参考 [qwerty-learner](https://github.com/RealKai42/qwerty-learner) 的 PTE Basic / Junior 词库，已去重并整理释义。
+原 `words.js` 中的 562 个单词及顺序保持不变；第 24–50 关的 688 个新增单词位于 `words-extra-01.js` 至 `words-extra-07.js`；第 51–100 关的 1,250 个新增单词位于 `words-extra-08.js` 至 `words-extra-14.js`；第 101–200 关的 2,500 个新增单词位于 `words-extra-15.js` 至 `words-extra-21.js`。均参考 [qwerty-learner](https://github.com/RealKai42/qwerty-learner) 的 PTE 词库，已去重并整理成与原词库一致的简洁释义。
 
 闯关星级和最高正确率继续保存在浏览器原有的 `pte-vocab-progress` 记录中，并兼容更早版本的 `pte-vocab-levels-v3` 记录。首页“继续闯关”按钮会进入当前已解锁的最后一关。
 

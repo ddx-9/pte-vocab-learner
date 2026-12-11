@@ -29,7 +29,6 @@
     .screen { display: none; max-width: 480px; margin: 0 auto; }
     .screen.active { display: block; }
 
-    /* ===== Home / Level Map ===== */
     header { text-align: center; margin-bottom: 20px; }
     h1 { font-size: 1.5rem; margin-bottom: 4px; }
     .subtitle { color: var(--muted); font-size: 0.875rem; }
@@ -65,7 +64,6 @@
     .level-meta { font-size: 0.8rem; color: var(--muted); }
     .stars { color: var(--warning); font-size: 1.1rem; letter-spacing: 2px; }
 
-    /* ===== Practice Screen ===== */
     .top-bar {
       display: flex; justify-content: space-between; align-items: center;
       margin-bottom: 16px;
@@ -82,7 +80,6 @@
     }
     .progress-fill { height: 100%; background: var(--primary); transition: width 0.3s; }
 
-    /* Multiple Choice */
     .mc-question { text-align: center; margin-bottom: 20px; }
     .mc-word { font-size: 2rem; font-weight: 700; margin-bottom: 8px; }
     .speak-btn {
@@ -107,7 +104,6 @@
     .mc-option.correct { background: rgba(34,197,94,0.2); border-color: var(--success); }
     .mc-option.wrong { background: rgba(239,68,68,0.2); border-color: var(--danger); }
 
-    /* Buttons */
     .action-btn {
       width: 100%;
       padding: 14px; border: none; border-radius: 12px;
@@ -115,7 +111,6 @@
       background: var(--primary);
     }
 
-    /* Result */
     .result-box {
       background: var(--card); border-radius: 16px; padding: 28px 20px;
       text-align: center; border: 1px solid var(--border);
@@ -126,17 +121,15 @@
   </style>
 </head>
 <body>
-  <!-- ===== Level Map ===== -->
   <div id="home" class="screen active">
     <header>
       <h1>PTE Vocab Learner</h1>
-      <p class="subtitle">200 关 · 每关 25 词 · 看词选义</p>
+      <p class="subtitle" id="site-subtitle">加载中…</p>
       <button class="continue-btn" id="continue-btn" onclick="continueLearning()">继续闯关</button>
     </header>
     <div id="level-list" class="level-list"></div>
   </div>
 
-  <!-- ===== Practice ===== -->
   <div id="practice" class="screen">
     <div class="top-bar">
       <button class="back-btn" onclick="backToHome()">← 返回</button>
@@ -152,7 +145,6 @@
     <div class="mc-options" id="mc-options"></div>
   </div>
 
-  <!-- ===== Result ===== -->
   <div id="result" class="screen">
     <div class="result-box">
       <div style="font-size:1.4rem;font-weight:700;">关卡完成！</div>
@@ -185,9 +177,9 @@
   <script src="words-extra-19.js"></script>
   <script src="words-extra-20.js"></script>
   <script src="words-extra-21.js"></script>
+  <script src="words-extra-22.js"></script>
   <script>
     const LEVEL_SIZE = 25;
-    // Stable key — do not change casually so progress persists across updates
     const STORAGE_KEY = 'pte-vocab-progress';
     const LEGACY_STORAGE_KEY = 'pte-vocab-levels-v3';
 
@@ -204,14 +196,15 @@
         levels.push(words.slice(i, i + LEVEL_SIZE));
       }
 
+      document.getElementById('site-subtitle').textContent =
+        levels.length + ' 关 · 每关 25 词 · 看词选义';
+
       try {
         const saved = localStorage.getItem(STORAGE_KEY);
         const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
         if (saved) {
           levelProgress = JSON.parse(saved);
         } else if (legacy) {
-          // Restore progress created by earlier versions without overwriting any
-          // progress already saved under the stable key.
           levelProgress = JSON.parse(legacy);
           saveProgress();
         }

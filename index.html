@@ -118,6 +118,69 @@
     .result-stars { font-size: 2.5rem; color: var(--warning); margin: 12px 0; letter-spacing: 6px; }
     .result-score { font-size: 1.3rem; margin-bottom: 8px; }
     .result-msg { color: var(--muted); margin-bottom: 24px; }
+    .daily-goal {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .daily-goal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .daily-goal-title {
+      font-weight: 600;
+      font-size: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .daily-goal-title::before {
+      content: '';
+      width: 4px;
+      height: 16px;
+      background: var(--success);
+      border-radius: 2px;
+    }
+    .daily-date {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .daily-progress-text {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .daily-bar {
+      height: 8px;
+      background: var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+    .daily-bar-fill {
+      height: 100%;
+      background: var(--success);
+      transition: width 0.3s;
+      border-radius: 4px;
+    }
+    .daily-status {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .daily-status.done {
+      color: var(--success);
+      font-weight: 600;
+    }
+    .daily-tip {
+      margin-top: 8px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
   </style>
 </head>
 <body>
@@ -127,6 +190,18 @@
       <p class="subtitle" id="site-subtitle">加载中…</p>
       <button class="continue-btn" id="continue-btn" onclick="continueLearning()">继续闯关</button>
     </header>
+
+    <div class="daily-goal" id="daily-goal">
+      <div class="daily-goal-header">
+        <div class="daily-goal-title">今日闯关目标</div>
+        <div class="daily-date" id="daily-date">--</div>
+      </div>
+      <div class="daily-progress-text" id="daily-progress-text">今日目标：完成 5 关</div>
+      <div class="daily-bar"><div class="daily-bar-fill" id="daily-bar-fill" style="width:0%"></div></div>
+      <div class="daily-status" id="daily-status">已完成 0 / 5 关</div>
+      <div class="daily-tip" id="daily-tip">每天坚持 5 关，大约 34 天清完剩余关卡。打开页面就看到目标，督促自己动起来。</div>
+    </div>
+
     <div id="level-list" class="level-list"></div>
   </div>
 
@@ -193,6 +268,8 @@
     const LEVEL_SIZE = 25;
     const STORAGE_KEY = 'pte-vocab-progress';
     const LEGACY_STORAGE_KEY = 'pte-vocab-levels-v3';
+    const DAILY_KEY = 'pte-vocab-daily';
+    const DAILY_GOAL = 5;  // 每天目标关数，可改
 
     let levels = [];
     let currentLevelIndex = 0;
@@ -200,6 +277,7 @@
     let currentIndex = 0;
     let correctCount = 0;
     let levelProgress = {};
+    let dailyStats = { date: '', count: 0, levels: [] };
 
     function init() {
       levels = [];
@@ -221,7 +299,81 @@
         }
       } catch(e) {}
 
+      loadDailyStats();
       renderLevelList();
+      updateDailyGoalUI();
+    }
+
+    function todayStr() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function loadDailyStats() {
+      try {
+        const raw = localStorage.getItem(DAILY_KEY);
+        if (raw) {
+          dailyStats = JSON.parse(raw);
+        }
+      } catch(e) {}
+      const today = todayStr();
+      if (dailyStats.date !== today) {
+        dailyStats = { date: today, count: 0, levels: [] };
+        saveDailyStats();
+      }
+    }
+
+    function saveDailyStats() {
+      localStorage.setItem(DAILY_KEY, JSON.stringify(dailyStats));
+    }
+
+    function recordDailyCompletion(levelIdx) {
+      loadDailyStats();
+      if (!dailyStats.levels.includes(levelIdx)) {
+        dailyStats.levels.push(levelIdx);
+        dailyStats.count = dailyStats.levels.length;
+        saveDailyStats();
+      }
+      updateDailyGoalUI();
+    }
+
+    function updateDailyGoalUI() {
+      const dateEl = document.getElementById('daily-date');
+      const textEl = document.getElementById('daily-progress-text');
+      const barEl = document.getElementById('daily-bar-fill');
+      const statusEl = document.getElementById('daily-status');
+      const tipEl = document.getElementById('daily-tip');
+      if (!dateEl) return;
+
+      const today = todayStr();
+      const parts = today.split('-');
+      dateEl.textContent = `${parts[1]}月${parts[2]}日`;
+
+      const done = Math.min(dailyStats.count, DAILY_GOAL);
+      const pct = Math.min(100, Math.round((dailyStats.count / DAILY_GOAL) * 100));
+      textEl.textContent = `今日目标：完成 ${DAILY_GOAL} 关`;
+      barEl.style.width = pct + '%';
+
+      if (dailyStats.count >= DAILY_GOAL) {
+        statusEl.textContent = `已完成 ${dailyStats.count} 关 · 今日目标达成 ✓`;
+        statusEl.className = 'daily-status done';
+      } else {
+        statusEl.textContent = `已完成 ${dailyStats.count} / ${DAILY_GOAL} 关`;
+        statusEl.className = 'daily-status';
+      }
+
+      // 估算剩余
+      let remaining = 0;
+      levels.forEach((_, i) => {
+        if (!(levelProgress[i] && levelProgress[i].stars >= 1)) remaining++;
+      });
+      const daysLeft = remaining > 0 ? Math.ceil(remaining / DAILY_GOAL) : 0;
+      tipEl.textContent = remaining > 0
+        ? `还剩约 ${remaining} 关 · 按每天 ${DAILY_GOAL} 关大约 ${daysLeft} 天清完。打开就看到目标，逼自己动起来。`
+        : '全部关卡已通关！可以复习或调高每日目标继续练。';
     }
 
     function saveProgress() {
@@ -272,6 +424,7 @@
       document.getElementById('continue-btn').textContent =
         allComplete ? `复习第 ${continueIndex + 1} 关` :
         hasProgress ? `继续第 ${continueIndex + 1} 关` : '从第 1 关开始';
+      updateDailyGoalUI();
     }
 
     function startLevel(levelIdx) {
@@ -381,6 +534,7 @@
         best: Math.max(prev.best, rate)
       };
       saveProgress();
+      recordDailyCompletion(currentLevelIndex);
 
       document.getElementById('result-stars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
       document.getElementById('result-score').textContent = `正确率 ${rate}%  (${correctCount}/${total})`;

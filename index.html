@@ -181,6 +181,23 @@
       color: var(--muted);
       line-height: 1.4;
     }
+    .level-card.perfect {
+      border-color: #f59e0b;
+      background: linear-gradient(135deg, #1e293b 0%, #2a2110 100%);
+      box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35);
+    }
+    .level-card.perfect .level-num {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #1c1917;
+      box-shadow: 0 2px 8px rgba(245, 158, 11, 0.4);
+    }
+    .level-card.perfect .stars {
+      color: #fbbf24;
+      text-shadow: 0 0 6px rgba(251, 191, 36, 0.5);
+    }
+    .level-card.perfect .level-title {
+      color: #fbbf24;
+    }
   </style>
 </head>
 <body>
@@ -400,18 +417,31 @@
       levels.forEach((lvWords, i) => {
         const prog = levelProgress[i] || { stars: 0, best: 0 };
         const unlocked = i === 0 || (levelProgress[i-1] && levelProgress[i-1].stars >= 1);
+        const isPerfect = prog.best === 100;
 
         const card = document.createElement('div');
-        card.className = 'level-card' + (unlocked ? '' : ' locked');
+        card.className = 'level-card' + (unlocked ? '' : ' locked') + (isPerfect ? ' perfect' : '');
         card.onclick = () => { if (unlocked) startLevel(i); };
 
-        const starsStr = prog.stars > 0 ? '★'.repeat(prog.stars) + '☆'.repeat(3 - prog.stars) : '☆☆☆';
+        // 100% 显示满星金色，其余按原规则
+        let starsStr;
+        if (isPerfect) {
+          starsStr = '★★★';
+        } else if (prog.stars > 0) {
+          starsStr = '★'.repeat(prog.stars) + '☆'.repeat(3 - prog.stars);
+        } else {
+          starsStr = '☆☆☆';
+        }
+
+        const metaExtra = prog.best
+          ? (isPerfect ? ' · 完美 100%' : ' · 最高 ' + prog.best + '%')
+          : '';
 
         card.innerHTML = `
           <div class="level-num">${i + 1}</div>
           <div class="level-info">
-            <div class="level-title">第 ${i + 1} 关</div>
-            <div class="level-meta">${lvWords.length} 个单词${prog.best ? ' · 最高 ' + prog.best + '%' : ''}</div>
+            <div class="level-title">第 ${i + 1} 关${isPerfect ? ' ✨' : ''}</div>
+            <div class="level-meta">${lvWords.length} 个单词${metaExtra}</div>
           </div>
           <div class="stars">${starsStr}</div>
         `;

@@ -638,9 +638,19 @@
   }
   var origSelect=window.selectOption;
   window.selectOption=function(btn,isCorrect){
+    try{ speakWord(); }catch(e){}
     try{ recordAnswer(currentWords[currentIndex],isCorrect); }catch(e){}
     return origSelect(btn,isCorrect);
   };
+  // iOS Safari: speechSynthesis must be unlocked by a user gesture
+  document.addEventListener('touchend',function unlockSpeech(){
+    try{
+      var u=new SpeechSynthesisUtterance(' ');
+      u.volume=0;
+      speechSynthesis.speak(u);
+    }catch(e){}
+    document.removeEventListener('touchend',unlockSpeech);
+  },{once:true});
   var origFinish=window.finishLevel;
   window.finishLevel=function(){
     if(currentLevelIndex<0){

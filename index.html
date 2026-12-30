@@ -593,5 +593,138 @@
 
     init();
   </script>
+<!-- Muse upgrade 2026-12-30: wrong-word book, spaced review, progress export/import -->
+<style>
+  .review-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:16px}
+  .review-title{font-weight:600;margin-bottom:6px}
+  .review-meta{font-size:.85rem;color:var(--muted);margin-bottom:12px;line-height:1.5}
+  .review-actions{display:flex;gap:8px;flex-wrap:wrap}
+  .review-actions button{flex:1;min-width:100px;padding:11px 10px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--text);font-size:.9rem;cursor:pointer}
+  .review-actions button.primary{background:var(--warning);border-color:var(--warning);color:#1c1917;font-weight:700}
+  .review-actions button:disabled{opacity:.45;cursor:not-allowed}
+</style>
+<script>
+(function(){
+  var WB_KEY='pte-wrong-book';
+  var INTERVALS=[1,3,7,15,30];
+  function loadWB(){ try{return JSON.parse(localStorage.getItem(WB_KEY)||'{}')}catch(e){return{}} }
+  function saveWB(wb){ try{localStorage.setItem(WB_KEY,JSON.stringify(wb))}catch(e){} }
+  function todayMs(){ var d=new Date(); d.setHours(0,0,0,0); return d.getTime(); }
+  function dueWords(){
+    var wb=loadWB(), t=todayMs(), out=[];
+    Object.keys(wb).forEach(function(en){
+      var r=wb[en];
+      if(r && r.due<=t) out.push({en:en,zh:r.zh});
+    });
+    return out;
+  }
+  function recordAnswer(word,isCorrect){
+    if(!word) return;
+    var wb=loadWB(), r=wb[word.en];
+    if(isCorrect){
+      if(r){
+        r.streak=(r.streak||0)+1;
+        r.correct=(r.correct||0)+1;
+        if(r.streak>=INTERVALS.length){ delete wb[word.en]; }
+        else { r.due=todayMs()+INTERVALS[r.streak]*864e5; wb[word.en]=r; }
+      }
+    }else{
+      r=r||{zh:word.zh,wrong:0,correct:0,streak:0};
+      r.zh=word.zh; r.wrong=(r.wrong||0)+1; r.streak=0;
+      r.due=todayMs()+INTERVALS[0]*864e5;
+      wb[word.en]=r;
+    }
+    saveWB(wb);
+  }
+  var origSelect=window.selectOption;
+  window.selectOption=function(btn,isCorrect){
+    try{ recordAnswer(currentWords[currentIndex],isCorrect); }catch(e){}
+    return origSelect(btn,isCorrect);
+  };
+  var origFinish=window.finishLevel;
+  window.finishLevel=function(){
+    if(currentLevelIndex<0){
+      var total=currentWords.length;
+      var rate=total?Math.round(correctCount/total*100):0;
+      document.getElementById('result-stars').textContent=rate>=90?'★★★':rate>=70?'★★☆':rate>=50?'★☆☆':'☆☆☆';
+      document.getElementById('result-score').textContent='复习正确率 '+rate+'% ('+correctCount+'/'+total+')';
+      document.getElementById('result-msg').textContent='答对的词已按间隔排到下次复习，答错的明天再见。';
+      showScreen('result');
+      renderReviewCard();
+      return;
+    }
+    var r=origFinish();
+    renderReviewCard();
+    return r;
+  };
+  function startReview(){
+    var due=dueWords();
+    if(!due.length) return;
+    for(var i=due.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=due[i];due[i]=due[j];due[j]=t;}
+    currentLevelIndex=-1;
+    currentWords=due.slice(0,25);
+    currentIndex=0; correctCount=0;
+    showScreen('practice');
+    nextQuestion();
+  }
+  function exportProgress(){
+    var data={};
+    ['pte-vocab-progress','pte-vocab-daily',WB_KEY].forEach(function(k){data[k]=localStorage.getItem(k)});
+    var blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+    var a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download='pte-progress-backup.json';
+    a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
+  }
+  function importProgress(file){
+    var reader=new FileReader();
+    reader.onload=function(){
+      try{
+        var data=JSON.parse(reader.result);
+        Object.keys(data).forEach(function(k){ if(data[k]!=null) localStorage.setItem(k,data[k]); });
+        alert('进度已导入，页面将刷新。');
+        location.reload();
+      }catch(e){ alert('导入失败：文件格式不对。'); }
+    };
+    reader.readAsText(file);
+  }
+  function renderReviewCard(){
+    var meta=document.getElementById('review-meta');
+    var btn=document.getElementById('review-btn');
+    if(!meta||!btn) return;
+    var wb=loadWB(), total=Object.keys(wb).length, due=dueWords().length;
+    meta.textContent=total===0
+      ? '还没有错题。闯关时答错的词会自动收进错题本，按 1、3、7、15、30 天间隔复习。'
+      : '错题本共 '+total+' 个词，今天到期复习 '+due+' 个。连续答对会拉长间隔，全部过关后移出错题本。';
+    btn.disabled=due===0;
+    btn.textContent=due>0?('开始复习（'+Math.min(due,25)+' 词）'):'今日无到期复习';
+  }
+  function buildCard(){
+    var daily=document.getElementById('daily-goal');
+    if(!daily||document.getElementById('review-card')) return;
+    var card=document.createElement('div');
+    card.className='review-card'; card.id='review-card';
+    card.innerHTML='<div class="review-title">错题复习</div>'
+      +'<div class="review-meta" id="review-meta"></div>'
+      +'<div class="review-actions">'
+      +'<button class="primary" id="review-btn" type="button"></button>'
+      +'<button id="export-btn" type="button">导出进度</button>'
+      +'<button id="import-btn" type="button">导入进度</button>'
+      +'</div>'
+      +'<input type="file" id="import-file" accept="application/json" style="display:none">';
+    daily.parentNode.insertBefore(card,daily.nextSibling);
+    document.getElementById('review-btn').onclick=startReview;
+    document.getElementById('export-btn').onclick=exportProgress;
+    var file=document.getElementById('import-file');
+    document.getElementById('import-btn').onclick=function(){file.click()};
+    file.onchange=function(){ if(file.files[0]) importProgress(file.files[0]); };
+    renderReviewCard();
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',buildCard);
+  else buildCard();
+})();
+</script>
+
 </body>
 </html>
